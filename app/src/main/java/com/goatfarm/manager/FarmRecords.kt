@@ -97,6 +97,7 @@ private val modules = linkedMapOf(
  Text("আইডি: "+record.optString("id"))
  modules[section].orEmpty().forEach{field->Text(field+": "+record.optString(field))}
  if(section=="পশু"){TextButton(onClick={qr=record.optString("id")}){Text("QR কোড")};TextButton(onClick={photoTarget=record.optString("id");runCatching{photo.launch(null)}.onFailure{notice="ক্যামেরা পাওয়া যায়নি"}}){Text("ছবি তুলুন")};val name=record.optString("photo");val bitmap=remember(name){if(name.matches(Regex("animal-[a-f0-9-]+[.]jpg")))android.graphics.BitmapFactory.decodeFile(java.io.File(context.filesDir,name).path) else null};if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription="পশুর ছবি",modifier=Modifier.height(120.dp))}
+ if(section in listOf("ক্রয়-বিক্রয়","রসিদ","আয়","ব্যয়")){OutlinedButton(onClick={share(listOf("Smart Farm Manager","বিল / রসিদ","রসিদ নম্বর: "+record.optString("id"),"তারিখ: "+record.optString("তারিখ"),"পক্ষ: "+record.optString("পক্ষ"),"বিবরণ: "+record.optString("বিবরণ",record.optString("ধরন",section)),"পশুর আইডি: "+record.optString("পশুর আইডি"),"মোট: ৳"+record.optString("টাকা")).joinToString("\n"))}){Text("বিল / রসিদ তৈরি ও শেয়ার")}}
  Row{TextButton(onClick={editing=record;show=true}){Text("সম্পাদনা")};TextButton(onClick={deleting=record}){Text("মুছুন")}}
  }}
  }
@@ -110,7 +111,7 @@ private val modules = linkedMapOf(
  if(show){
  val fields=(modules[section].orEmpty()+if(section!="খামার")listOf("খামারের আইডি") else emptyList()).distinct()
  val values=remember(section,editing){mutableStateMapOf<String,String>().apply{fields.forEach{put(it,editing?.optString(it)?:if(it=="খামারের আইডি")farm else "")}}}
- AlertDialog(onDismissRequest={show=false},title={Text(section)},text={LazyColumn(Modifier.heightIn(max=420.dp)){items(fields){field->OutlinedTextField(value=values[field]?:"",onValueChange={values[field]=it},label={Text(field)},modifier=Modifier.fillMaxWidth())}}},confirmButton={Button(enabled=fields.firstOrNull()?.let{!values[it].isNullOrBlank()}==true && (section !in listOf("আয়","ব্যয়") || (values["টাকা"]?.toDoubleOrNull()?.let{it.isFinite() && it>=0}==true)),onClick={
+ AlertDialog(onDismissRequest={show=false},title={Text(section)},text={LazyColumn(Modifier.heightIn(max=420.dp)){items(fields){field->OutlinedTextField(value=values[field]?:"",onValueChange={values[field]=it},label={Text(field)},modifier=Modifier.fillMaxWidth())}}},confirmButton={Button(enabled=fields.firstOrNull()?.let{!values[it].isNullOrBlank()}==true && (section !in listOf("আয়","ব্যয়","রসিদ","ক্রয়-বিক্রয়") || (values["টাকা"]?.toDoubleOrNull()?.let{it.isFinite() && it>=0}==true)),onClick={
  val id=editing?.optString("id")?:UUID.randomUUID().toString()
  val row=JSONObject(editing?.toString()?:"{}").put("id",id).put("type",section)
  fields.forEach{row.put(it,values[it]?:"")}

@@ -10,11 +10,11 @@ class FarmReminderWorker(context:Context,params:WorkerParameters):Worker(context
  override fun doWork():Result{
  return try{
  val prefs=applicationContext.getSharedPreferences("farm_records",0)
- val raw=prefs.getString("records","[]")?:"[]"
+ val raw=FarmVault.read(applicationContext)
  val file=java.io.File(applicationContext.filesDir,"daily-farm-backup.json")
  val atomic=android.util.AtomicFile(file)
  val stream=atomic.startWrite()
- try{stream.write(raw.toByteArray(Charsets.UTF_8));atomic.finishWrite(stream)}catch(e:Exception){atomic.failWrite(stream);throw e}
+ try{stream.write(FarmVault.encrypt(raw).toByteArray(Charsets.UTF_8));atomic.finishWrite(stream)}catch(e:Exception){atomic.failWrite(stream);throw e}
  val rows=JSONArray(raw)
  val today=LocalDate.now()
  var count=0

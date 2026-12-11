@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,7 +36,7 @@ import dagger.hilt.android.AndroidEntryPoint
  NavHost(nav,"home",Modifier.padding(padding)){
  composable("home"){FarmRecords()}
  composable("animals"){FarmRecords()}
- composable("settings"){Column(Modifier.padding(20.dp)){listOf("system" to R.string.system,"light" to R.string.light,"dark" to R.string.dark).forEach{(key,label)->Row{RadioButton(theme==key,{vm.setTheme(key)});Text(stringResource(label),Modifier.padding(top=12.dp))}}}}
+ composable("settings"){Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState())){listOf("system" to R.string.system,"light" to R.string.light,"dark" to R.string.dark).forEach{(key,label)->Row{RadioButton(theme==key,{vm.setTheme(key)});Text(stringResource(label),Modifier.padding(top=12.dp))}};HorizontalDivider();AiSettings()}}
  }
  }
  }

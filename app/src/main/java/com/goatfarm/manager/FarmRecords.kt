@@ -54,6 +54,7 @@ private val modules = linkedMapOf(
  var qr by remember{mutableStateOf<String?>(null)}
  var pending by remember{mutableStateOf<List<JSONObject>?>(null)}
  var notice by remember{mutableStateOf("")}
+ var search by remember{mutableStateOf("")}
  var show by remember{mutableStateOf(false)}
  val records=remember(data){val a=JSONArray(data); (0 until a.length()).map{a.getJSONObject(it)}}
  fun save(rows:List<JSONObject>){val a=JSONArray();rows.forEach{a.put(it)};data=a.toString();prefs.edit().putString("records",data).apply()}
@@ -74,8 +75,9 @@ private val modules = linkedMapOf(
  LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
  item{Text("খামার ব্যবস্থাপনা",style=MaterialTheme.typography.headlineSmall);Text("পশু: "+records.count{it.optString("type")=="পশু"}+" | লাভ/ক্ষতি: ৳"+(income-expense))}
  item{var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true}){Text("বিভাগ: "+section)};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){modules.keys.forEach{key->DropdownMenuItem(text={Text(key)},onClick={section=key;expanded=false})}}}}
+ item{OutlinedTextField(search,{search=it},label={Text("সার্চ")},modifier=Modifier.fillMaxWidth())}
  item{Button(onClick={editing=null;show=true}){Text("নতুন "+section+" যোগ করুন")}}
- items(records.filter{it.optString("type")==section},key={it.optString("id")}){record->
+ items(records.filter{it.optString("type")==section && it.toString().contains(search,ignoreCase=true)},key={it.optString("id")}){record->
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
  Text("আইডি: "+record.optString("id"))
  modules[section].orEmpty().forEach{field->Text(field+": "+record.optString(field))}
@@ -83,7 +85,7 @@ private val modules = linkedMapOf(
  Row{TextButton(onClick={editing=record;show=true}){Text("সম্পাদনা")};TextButton(onClick={deleting=record}){Text("মুছুন")}}
  }}
  }
- item{Text(notice);OutlinedButton(onClick={export.launch("farm-backup.json")}){Text("ব্যাকআপ ফাইল")};OutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain"))}){Text("রিস্টোর")};OutlinedButton(onClick={share(data)}){Text("JSON ব্যাকআপ শেয়ার")};OutlinedButton(onClick={share("খামার রিপোর্ট\nআয়: ৳"+income+"\nব্যয়: ৳"+expense+"\nলাভ/ক্ষতি: ৳"+(income-expense))}){Text("রিপোর্ট শেয়ার")};OutlinedButton(onClick={share("খামার ব্যবস্থাপনা বিষয়ে সাধারণ পরামর্শ দিন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসক নেবেন।")}){Text("Gemini / Grok-এ প্রশ্ন শেয়ার")}}
+ item{FarmReports(records);Text(notice);OutlinedButton(onClick={export.launch("farm-backup.json")}){Text("ব্যাকআপ ফাইল")};OutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain"))}){Text("রিস্টোর")};OutlinedButton(onClick={share(data)}){Text("JSON ব্যাকআপ শেয়ার")};OutlinedButton(onClick={share("খামার রিপোর্ট\nআয়: ৳"+income+"\nব্যয়: ৳"+expense+"\nলাভ/ক্ষতি: ৳"+(income-expense))}){Text("রিপোর্ট শেয়ার")};OutlinedButton(onClick={share("খামার ব্যবস্থাপনা বিষয়ে সাধারণ পরামর্শ দিন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসক নেবেন।")}){Text("Gemini / Grok-এ প্রশ্ন শেয়ার")}}
  }
  qr?.let{id->
  val bitmap=remember(id){val matrix=QRCodeWriter().encode(id,BarcodeFormat.QR_CODE,320,320);Bitmap.createBitmap(320,320,Bitmap.Config.ARGB_8888).apply{for(y in 0 until 320)for(x in 0 until 320)setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)}}

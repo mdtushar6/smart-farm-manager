@@ -58,6 +58,7 @@ private val modules = linkedMapOf(
  var notice by remember{mutableStateOf("")}
  var search by remember{mutableStateOf("")}
  var farm by remember{mutableStateOf("")}
+ var photoTarget by remember{mutableStateOf("")}
  var show by remember{mutableStateOf(false)}
  val records=remember(data){val a=JSONArray(data); (0 until a.length()).map{a.getJSONObject(it)}}
  fun save(rows:List<JSONObject>){val a=JSONArray();rows.forEach{a.put(it)};val previous=data;data=a.toString();prefs.edit().putString("records",data).putString("previous_backup",previous).apply()}
@@ -74,6 +75,12 @@ private val modules = linkedMapOf(
  if(uri!=null)try{context.contentResolver.openOutputStream(uri)?.use{it.write(data.toByteArray(Charsets.UTF_8))}?:error("write");notice="ব্যাকআপ সংরক্ষিত"}catch(e:Exception){notice="ব্যাকআপ ব্যর্থ"}
  }
  val scoped=records.filter{farm.isBlank() || it.optString("খামারের আইডি")==farm}
+ val camera=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
+ if(bitmap!=null)try{val pixels=IntArray(bitmap.width*bitmap.height);bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height);val source=com.google.zxing.RGBLuminanceSource(bitmap.width,bitmap.height,pixels);search=com.google.zxing.MultiFormatReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))).text;section="পশু"}catch(e:Exception){notice="QR পড়া যায়নি"}
+ }
+ val photo=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
+ if(bitmap!=null&&photoTarget.isNotBlank())try{val file=java.io.File(context.filesDir,"animal-"+UUID.randomUUID()+".jpg");file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.JPEG,90,it)};save(records.map{if(it.optString("id")==photoTarget)JSONObject(it.toString()).put("photo",file.name) else it})}catch(e:Exception){notice="ছবি সংরক্ষণ ব্যর্থ"}
+ }
  val scan=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
  if(uri!=null)try{val bitmap=context.contentResolver.openInputStream(uri)?.use{android.graphics.BitmapFactory.decodeStream(it)}?:error("image");require(bitmap.width.toLong()*bitmap.height<=16000000);val pixels=IntArray(bitmap.width*bitmap.height);bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height);val source=com.google.zxing.RGBLuminanceSource(bitmap.width,bitmap.height,pixels);val result=com.google.zxing.MultiFormatReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source)));section="পশু";search=result.text;notice="QR পাওয়া গেছে"}catch(e:Exception){notice="QR পড়া যায়নি"}
  }
@@ -82,14 +89,14 @@ private val modules = linkedMapOf(
  LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
  item{Text("খামার ব্যবস্থাপনা",style=MaterialTheme.typography.headlineSmall);Text("পশু: "+records.count{it.optString("type")=="পশু"}+" | লাভ/ক্ষতি: ৳"+(income-expense))}
  item{var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true}){Text("বিভাগ: "+section)};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){modules.keys.forEach{key->DropdownMenuItem(text={Text(key)},onClick={section=key;expanded=false})}}}}
- item{OutlinedTextField(farm,{farm=it},label={Text("খামারের আইডি (খালি রাখলে সব)")},modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={scan.launch("image/*")}){Text("QR ছবির মাধ্যমে স্ক্যান")};FarmAlerts(scoped);FarmInsights(scoped)}
+ item{OutlinedTextField(farm,{farm=it},label={Text("খামারের আইডি (খালি রাখলে সব)")},modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={scan.launch("image/*")}){Text("QR ছবির মাধ্যমে স্ক্যান")};OutlinedButton(onClick={runCatching{camera.launch(null)}.onFailure{notice="ক্যামেরা পাওয়া যায়নি"}}){Text("ক্যামেরায় QR স্ক্যান")};FarmAlerts(scoped);FarmInsights(scoped)}
  item{OutlinedTextField(search,{search=it},label={Text("সার্চ")},modifier=Modifier.fillMaxWidth())}
  item{Button(onClick={editing=null;show=true}){Text("নতুন "+section+" যোগ করুন")}}
  items(scoped.filter{it.optString("type")==section && it.toString().contains(search,ignoreCase=true)},key={it.optString("id")}){record->
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
  Text("আইডি: "+record.optString("id"))
  modules[section].orEmpty().forEach{field->Text(field+": "+record.optString(field))}
- if(section=="পশু")TextButton(onClick={qr=record.optString("id")}){Text("QR কোড")}
+ if(section=="পশু"){TextButton(onClick={qr=record.optString("id")}){Text("QR কোড")};TextButton(onClick={photoTarget=record.optString("id");runCatching{photo.launch(null)}.onFailure{notice="ক্যামেরা পাওয়া যায়নি"}}){Text("ছবি তুলুন")};val name=record.optString("photo");val bitmap=remember(name){if(name.matches(Regex("animal-[a-f0-9-]+[.]jpg")))android.graphics.BitmapFactory.decodeFile(java.io.File(context.filesDir,name).path) else null};if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription="পশুর ছবি",modifier=Modifier.height(120.dp))}
  Row{TextButton(onClick={editing=record;show=true}){Text("সম্পাদনা")};TextButton(onClick={deleting=record}){Text("মুছুন")}}
  }}
  }
@@ -105,7 +112,7 @@ private val modules = linkedMapOf(
  val values=remember(section,editing){mutableStateMapOf<String,String>().apply{fields.forEach{put(it,editing?.optString(it)?:if(it=="খামারের আইডি")farm else "")}}}
  AlertDialog(onDismissRequest={show=false},title={Text(section)},text={LazyColumn(Modifier.heightIn(max=420.dp)){items(fields){field->OutlinedTextField(value=values[field]?:"",onValueChange={values[field]=it},label={Text(field)},modifier=Modifier.fillMaxWidth())}}},confirmButton={Button(enabled=fields.firstOrNull()?.let{!values[it].isNullOrBlank()}==true && (section !in listOf("আয়","ব্যয়") || (values["টাকা"]?.toDoubleOrNull()?.let{it.isFinite() && it>=0}==true)),onClick={
  val id=editing?.optString("id")?:UUID.randomUUID().toString()
- val row=JSONObject().put("id",id).put("type",section)
+ val row=JSONObject(editing?.toString()?:"{}").put("id",id).put("type",section)
  fields.forEach{row.put(it,values[it]?:"")}
  if(section=="চিকিৎসা")runCatching{val days=java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(values["শুরুর তারিখ"].orEmpty()),java.time.LocalDate.parse(values["সুস্থ হওয়ার তারিখ"].orEmpty()));if(days>=0)row.put("সুস্থ হতে দিন",days.toString())}
  save(records.filter{it.optString("id")!=id}+row);show=false

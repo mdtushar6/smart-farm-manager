@@ -49,7 +49,7 @@ private val modules = linkedMapOf(
 @Composable fun FarmRecords(){
  val context=LocalContext.current
  val prefs=remember{context.getSharedPreferences("farm_records",0)}
- var data by remember{mutableStateOf(prefs.getString("records","[]") ?: "[]")}
+ var data by remember{mutableStateOf(FarmVault.read(context))}
  var section by remember{mutableStateOf("পশু")}
  var editing by remember{mutableStateOf<JSONObject?>(null)}
  var deleting by remember{mutableStateOf<JSONObject?>(null)}
@@ -61,7 +61,7 @@ private val modules = linkedMapOf(
  var photoTarget by remember{mutableStateOf("")}
  var show by remember{mutableStateOf(false)}
  val records=remember(data){val a=JSONArray(data); (0 until a.length()).map{a.getJSONObject(it)}}
- fun save(rows:List<JSONObject>){val a=JSONArray();rows.forEach{a.put(it)};val previous=data;data=a.toString();prefs.edit().putString("records",data).putString("previous_backup",previous).apply()}
+ fun save(rows:List<JSONObject>){val a=JSONArray();rows.forEach{a.put(it)};val previous=data;val next=a.toString();check(prefs.edit().putString("records",FarmVault.encrypt(next)).putString("previous_backup",FarmVault.encrypt(previous)).commit());data=next}
  fun share(value:String){context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,value)},"শেয়ার করুন"))}
  val restore=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
  if(uri!=null)try{
@@ -101,7 +101,7 @@ private val modules = linkedMapOf(
  Row{TextButton(onClick={editing=record;show=true}){Text("সম্পাদনা")};TextButton(onClick={deleting=record}){Text("মুছুন")}}
  }}
  }
- item{FarmReports(scoped);Text(notice);OutlinedButton(onClick={runCatching{val a=JSONArray(prefs.getString("previous_backup","[]"));pending=(0 until a.length()).map{a.getJSONObject(it)}}}){Text("আগের স্থানীয় ব্যাকআপ")};OutlinedButton(onClick={export.launch("farm-backup.json")}){Text("ব্যাকআপ ফাইল")};OutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain"))}){Text("রিস্টোর")};OutlinedButton(onClick={share(data)}){Text("JSON ব্যাকআপ শেয়ার")};OutlinedButton(onClick={share("খামার রিপোর্ট\nআয়: ৳"+income+"\nব্যয়: ৳"+expense+"\nলাভ/ক্ষতি: ৳"+(income-expense))}){Text("রিপোর্ট শেয়ার")};OutlinedButton(onClick={share("খামার ব্যবস্থাপনা বিষয়ে সাধারণ পরামর্শ দিন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসক নেবেন।")}){Text("Gemini / Grok-এ প্রশ্ন শেয়ার")}}
+ item{FarmReports(scoped);Text(notice);OutlinedButton(onClick={runCatching{val a=JSONArray(FarmVault.read(context,"previous_backup"));pending=(0 until a.length()).map{a.getJSONObject(it)}}}){Text("আগের স্থানীয় ব্যাকআপ")};OutlinedButton(onClick={export.launch("farm-backup.json")}){Text("ব্যাকআপ ফাইল")};OutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain"))}){Text("রিস্টোর")};OutlinedButton(onClick={share(data)}){Text("JSON ব্যাকআপ শেয়ার")};OutlinedButton(onClick={share("খামার রিপোর্ট\nআয়: ৳"+income+"\nব্যয়: ৳"+expense+"\nলাভ/ক্ষতি: ৳"+(income-expense))}){Text("রিপোর্ট শেয়ার")};OutlinedButton(onClick={share("খামার ব্যবস্থাপনা বিষয়ে সাধারণ পরামর্শ দিন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসক নেবেন।")}){Text("Gemini / Grok-এ প্রশ্ন শেয়ার")}}
  }
  qr?.let{id->
  val bitmap=remember(id){val matrix=QRCodeWriter().encode(id,BarcodeFormat.QR_CODE,320,320);Bitmap.createBitmap(320,320,Bitmap.Config.ARGB_8888).apply{for(y in 0 until 320)for(x in 0 until 320)setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)}}

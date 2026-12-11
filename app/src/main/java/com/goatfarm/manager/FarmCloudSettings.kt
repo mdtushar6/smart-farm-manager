@@ -12,14 +12,13 @@ import kotlinx.coroutines.withContext
  val scope=rememberCoroutineScope()
  var email by remember { mutableStateOf("") }
  var password by remember { mutableStateOf("") }
- var key by remember { mutableStateOf("") }
+ val key = "AIzaSyBxykNvF_b-6-CVi-nIKh4iqWosDzFQ5BU"
  var uid by remember { mutableStateOf("") }
  var status by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
  Text("ক্লাউড অ্যাকাউন্ট",style=MaterialTheme.typography.titleLarge)
  if(uid.isBlank()){
- OutlinedTextField(key,{key=it},label={Text("Firebase API key")},singleLine=true)
  OutlinedTextField(email,{email=it},label={Text("ইমেইল")},singleLine=true)
  OutlinedTextField(password,{password=it},label={Text("পাসওয়ার্ড")},visualTransformation=PasswordVisualTransformation(),singleLine=true)
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){

@@ -36,7 +36,9 @@ private fun requestAi(provider:String,key:String,model:String,prompt:String):Str
  var model by remember{mutableStateOf("gemini-2.5-flash")}
  var prompt by remember{mutableStateOf("")}
  var answer by remember{mutableStateOf("")}
- val history=remember{mutableStateListOf<String>()}
+ val historyPrefs=remember{context.getSharedPreferences("ai_history",0)}
+ val history=remember{mutableStateListOf<String>().apply{runCatching{val a=JSONArray(historyPrefs.getString("items","[]"));for(i in 0 until a.length())add(a.getString(i))}}}
+ fun persistHistory(){historyPrefs.edit().putString("items",JSONArray(history.takeLast(50)).toString()).apply()}
  val voice=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){result->result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let{prompt=it}}
  var busy by remember{mutableStateOf(false)}
  Text("AI সহকারী",style=MaterialTheme.typography.titleLarge)
@@ -45,12 +47,12 @@ private fun requestAi(provider:String,key:String,model:String,prompt:String):Str
  OutlinedTextField(prompt,{prompt=it},label={Text("প্রশ্ন")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
  Text("শুধু আপনার লেখা প্রশ্ন নির্বাচিত AI সেবায় পাঠানো হবে। API চার্জ প্রযোজ্য হতে পারে।")
  OutlinedButton(onClick={runCatching{voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"bn-BD"))}.onFailure{answer="ভয়েস সেবা পাওয়া যায়নি"}}){Text("ভয়েস প্রশ্ন")}
- fun send(q:String){val p=provider;val m=model;busy=true;scope.launch{try{answer=withContext(Dispatchers.IO){val k=keys.read(p)?:error("API key missing");requestAi(p,k,m,q)};history.add(q+"\n"+answer)}catch(e:CancellationException){throw e}catch(e:Exception){answer="সংযোগ ব্যর্থ। API key, model ও ইন্টারনেট পরীক্ষা করুন।"}finally{busy=false}}}
+ fun send(q:String){val p=provider;val m=model;busy=true;scope.launch{try{answer=withContext(Dispatchers.IO){val k=keys.read(p)?:error("API key missing");requestAi(p,k,m,q)};history.add(q+"\n"+answer);persistHistory()}catch(e:CancellationException){throw e}catch(e:Exception){answer="সংযোগ ব্যর্থ। API key, model ও ইন্টারনেট পরীক্ষা করুন।"}finally{busy=false}}}
  Row{Button(enabled=!busy&&prompt.isNotBlank(),onClick={send(prompt)}){Text("পাঠান")};TextButton(enabled=!busy,onClick={send("Reply with OK only.")}){Text("Test Connection")}}
  OutlinedButton(enabled=!busy,onClick={prompt="এই খামারের তথ্য বিশ্লেষণ করে বাংলা রিপোর্ট তৈরি করুন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসকের জন্য রাখুন।\n"+(context.getSharedPreferences("farm_records",0).getString("records","[]")?:"[]").take(20000)}){Text("খামার রিপোর্ট প্রস্তুত (পাঠানোর আগে যাচাই)")}
- Text("সেশন ইতিহাস")
+ Text("চ্যাট ইতিহাস (ফোনে সংরক্ষিত)")
  history.takeLast(10).forEach{Text(it)}
- TextButton(onClick={history.clear()}){Text("ইতিহাস মুছুন")}
+ TextButton(onClick={history.clear();persistHistory()}){Text("ইতিহাস মুছুন")}
  if(busy)CircularProgressIndicator()
  Text(answer)
  Text("পশুর চিকিৎসায় AI-এর উত্তর পশুচিকিৎসকের পরামর্শের বিকল্প নয়।")

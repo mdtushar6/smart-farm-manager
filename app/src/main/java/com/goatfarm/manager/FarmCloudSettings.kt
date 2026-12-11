@@ -9,12 +9,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 @Composable fun FarmCloudSettings(){
+ val context=androidx.compose.ui.platform.LocalContext.current
  val scope=rememberCoroutineScope()
  var email by remember { mutableStateOf("") }
  var password by remember { mutableStateOf("") }
  val key = "AIzaSyBxykNvF_b-6-CVi-nIKh4iqWosDzFQ5BU"
  var token by remember { mutableStateOf("") }
  var uid by remember { mutableStateOf("") }
+ var farmId by remember { mutableStateOf("") }
  var memberUid by remember { mutableStateOf("") }
  var status by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
@@ -40,6 +42,9 @@ import kotlinx.coroutines.withContext
  }else{
  Text(email)
  Text("UID: "+uid)
+ OutlinedTextField(farmId,{farmId=it},label={Text("খামার ID (নিজের হলে খালি রাখুন)")},singleLine=true)
+ Button(enabled=!busy,onClick={busy=true;scope.launch{try{withContext(Dispatchers.IO){FarmCloud("smart-farm-manager-f5cea",key).uploadRecords(farmId.ifBlank{uid}.trim(),org.json.JSONArray(FarmVault.read(context)),token)};status="ক্লাউড আপলোড সম্পন্ন"}catch(e:Exception){status="আপলোড ব্যর্থ: "+e.message}finally{busy=false}}}){Text("ক্লাউডে আপলোড")}
+ Button(enabled=!busy,onClick={busy=true;scope.launch{try{val data=withContext(Dispatchers.IO){FarmCloud("smart-farm-manager-f5cea",key).downloadRecords(farmId.ifBlank{uid}.trim(),token)};withContext(Dispatchers.IO){check(context.getSharedPreferences("farm_records",0).edit().putString("cloud_download",FarmVault.encrypt(data.toString())).commit())};status="ক্লাউড থেকে "+data.length()+" টি রেকর্ড আলাদা ব্যাকআপে সংরক্ষিত"}catch(e:Exception){status="ডাউনলোড ব্যর্থ: "+e.message}finally{busy=false}}}){Text("ক্লাউড ব্যাকআপ ডাউনলোড")}
  Button(enabled=!busy,onClick={busy=true;scope.launch{try{withContext(Dispatchers.IO){FarmCloud("smart-farm-manager-f5cea",key).createFarm(uid,uid,token)};status="অনলাইন খামার তৈরি হয়েছে"}catch(e:Exception){status="খামার তৈরি ব্যর্থ: "+e.message}finally{busy=false}}}){Text("অনলাইন খামার তৈরি")}
  OutlinedTextField(memberUid,{memberUid=it},label={Text("কর্মীর অ্যাকাউন্ট UID")},singleLine=true)
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){

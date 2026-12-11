@@ -23,4 +23,10 @@ internal class FarmCloud(private val project:String,private val apiKey:String){
  fun createFarm(farm:String,uid:String,token:String)=request(base()+"farms?documentId="+segment(farm),"POST",JSONObject().put("fields",JSONObject().put("owner",JSONObject().put("stringValue",uid))),token)
  fun records(farm:String,token:String,pageToken:String="")=request(base()+"farms/"+segment(farm)+"/records?pageSize=100"+if(pageToken.isBlank())"" else "&pageToken="+java.net.URLEncoder.encode(pageToken,"UTF-8"),"GET",token=token)
  fun addRecord(farm:String,id:String,record:JSONObject,token:String)=request(base()+"farms/"+segment(farm)+"/records?documentId="+segment(id),"POST",JSONObject().put("fields",JSONObject().put("record",JSONObject().put("stringValue",record.toString()))),token)
+ fun grantRole(farm:String,uid:String,role:String,token:String):JSONObject{
+ require(role in listOf("manager","employee"))
+ val name="projects/"+project+"/databases/(default)/documents/farms/"+segment(farm)+"/members/"+segment(uid)
+ val fields=JSONObject().put("role",JSONObject().put("stringValue",role))
+ return request(base().trimEnd('/')+":commit","POST",JSONObject().put("writes",org.json.JSONArray().put(JSONObject().put("update",JSONObject().put("name",name).put("fields",fields)))),token)
+ }
 }

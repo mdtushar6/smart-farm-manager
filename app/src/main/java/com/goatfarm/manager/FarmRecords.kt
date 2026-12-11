@@ -13,13 +13,29 @@ import org.json.JSONObject
 import java.util.UUID
 
 private val modules = linkedMapOf(
- "পশু" to listOf("নাম","প্রজাতি","জন্ম তারিখ","ওজন","পরিচিতি"),
- "চিকিৎসা" to listOf("পশুর আইডি","রোগ","লক্ষণ","ওষুধ","ডোজ (চিকিৎসকের নির্দেশ)","শুরুর তারিখ","সুস্থ হওয়ার তারিখ","সুস্থ হতে দিন","চিকিৎসক"),
+ "পশু" to listOf("নাম","প্রজাতি","জন্ম তারিখ","ওজন","পরিচিতি","মায়ের আইডি","বাবার আইডি","খামারের আইডি"),
+ "চিকিৎসা" to listOf("পশুর আইডি","রোগ","লক্ষণ","ওষুধ","ডোজ (চিকিৎসকের নির্দেশ)","শুরুর তারিখ","সুস্থ হওয়ার তারিখ","সুস্থ হতে দিন","চিকিৎসক","খরচ"),
  "খাদ্য" to listOf("পশুর আইডি","খাদ্য","পরিমাণ","একক","তারিখ","খরচ"),
  "প্রজনন" to listOf("পশুর আইডি","প্রজননের তারিখ","সম্ভাব্য প্রসব","ফলাফল"),
  "আয়" to listOf("বিবরণ","টাকা","তারিখ"),
  "ব্যয়" to listOf("বিবরণ","টাকা","তারিখ"),
- "কাজ" to listOf("কাজের নাম","দায়িত্ব","তারিখ","অবস্থা")
+ "কাজ" to listOf("কাজের নাম","দায়িত্ব","তারিখ","অবস্থা"),
+ "ওজন" to listOf("পশুর আইডি","ওজন","তারিখ"),
+ "টিকা" to listOf("পশুর আইডি","টিকা","তারিখ","পরবর্তী তারিখ"),
+ "কৃমিনাশক" to listOf("পশুর আইডি","ওষুধ","তারিখ","পরবর্তী তারিখ"),
+ "ওষুধ স্টক" to listOf("ওষুধ","পরিমাণ","মেয়াদ","খরচ"),
+ "খাদ্য স্টক" to listOf("খাদ্য","পরিমাণ","একক","তারিখ","খরচ"),
+ "দুধ" to listOf("পশুর আইডি","লিটার","তারিখ"),
+ "জন্ম" to listOf("মায়ের আইডি","বাচ্চার আইডি","তারিখ"),
+ "মৃত্যু" to listOf("পশুর আইডি","কারণ","তারিখ"),
+ "ক্রয়-বিক্রয়" to listOf("পশুর আইডি","ধরন","টাকা","তারিখ","পক্ষ"),
+ "কর্মচারী" to listOf("নাম","ফোন","বেতন","পদ"),
+ "হাজিরা" to listOf("কর্মচারী আইডি","তারিখ","অবস্থা"),
+ "সরবরাহকারী" to listOf("নাম","ফোন","ঠিকানা"),
+ "ক্রেতা" to listOf("নাম","ফোন","ঠিকানা"),
+ "ঋণ" to listOf("পক্ষ","টাকা","পরিশোধের তারিখ","অবস্থা"),
+ "যন্ত্রপাতি" to listOf("নাম","ক্রয় তারিখ","সার্ভিস তারিখ","অবস্থা"),
+ "খামার" to listOf("নাম","ঠিকানা","মালিক")
 )
 @Composable fun FarmRecords(){
  val context=LocalContext.current
@@ -36,7 +52,7 @@ private val modules = linkedMapOf(
  val expense=records.filter{it.optString("type")=="ব্যয়"}.sumOf{it.optString("টাকা").toDoubleOrNull()?:0.0}
  LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
  item{Text("খামার ব্যবস্থাপনা",style=MaterialTheme.typography.headlineSmall);Text("পশু: "+records.count{it.optString("type")=="পশু"}+" | লাভ/ক্ষতি: ৳"+(income-expense))}
- items(modules.keys.chunked(3)){group->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){group.forEach{key->FilterChip(selected=section==key,onClick={section=key},label={Text(key)})}}}
+ item{var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true}){Text("বিভাগ: "+section)};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){modules.keys.forEach{key->DropdownMenuItem(text={Text(key)},onClick={section=key;expanded=false})}}}}
  item{Button(onClick={editing=null;show=true}){Text("নতুন "+section+" যোগ করুন")}}
  items(records.filter{it.optString("type")==section},key={it.optString("id")}){record->
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
@@ -54,6 +70,7 @@ private val modules = linkedMapOf(
  val id=editing?.optString("id")?:UUID.randomUUID().toString()
  val row=JSONObject().put("id",id).put("type",section)
  fields.forEach{row.put(it,values[it]?:"")}
+ if(section=="চিকিৎসা")runCatching{val days=java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(values["শুরুর তারিখ"].orEmpty()),java.time.LocalDate.parse(values["সুস্থ হওয়ার তারিখ"].orEmpty()));if(days>=0)row.put("সুস্থ হতে দিন",days.toString())}
  save(records.filter{it.optString("id")!=id}+row);show=false
  }){Text("সংরক্ষণ")}},dismissButton={TextButton(onClick={show=false}){Text("বাতিল")}})
  }

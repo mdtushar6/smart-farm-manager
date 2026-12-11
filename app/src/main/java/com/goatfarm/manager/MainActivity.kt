@@ -36,7 +36,7 @@ import dagger.hilt.android.AndroidEntryPoint
  NavHost(nav,"home",Modifier.padding(padding)){
  composable("home"){FarmRecords()}
  composable("animals"){FarmRecords()}
- composable("settings"){Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState())){listOf("system" to R.string.system,"light" to R.string.light,"dark" to R.string.dark).forEach{(key,label)->Row{RadioButton(theme==key,{vm.setTheme(key)});Text(stringResource(label),Modifier.padding(top=12.dp))}};HorizontalDivider();AiSettings()}}
+ composable("settings"){Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState())){listOf("system" to R.string.system,"light" to R.string.light,"dark" to R.string.dark).forEach{(key,label)->Row{RadioButton(theme==key,{vm.setTheme(key)});Text(stringResource(label),Modifier.padding(top=12.dp))}};HorizontalDivider();AiSettings();HorizontalDivider();AiChat()}}
  }
  }
  }

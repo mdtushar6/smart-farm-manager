@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
  val key = "AIzaSyBxykNvF_b-6-CVi-nIKh4iqWosDzFQ5BU"
  var token by remember { mutableStateOf("") }
  var uid by remember { mutableStateOf("") }
+ var memberUid by remember { mutableStateOf("") }
  var status by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -40,7 +41,13 @@ import kotlinx.coroutines.withContext
  Text(email)
  Text("UID: "+uid)
  Button(enabled=!busy,onClick={busy=true;scope.launch{try{withContext(Dispatchers.IO){FarmCloud("smart-farm-manager-f5cea",key).createFarm(uid,uid,token)};status="অনলাইন খামার তৈরি হয়েছে"}catch(e:Exception){status="খামার তৈরি ব্যর্থ: "+e.message}finally{busy=false}}}){Text("অনলাইন খামার তৈরি")}
- Button(onClick={token="";uid="";password="";status=""}){Text("লগআউট")}
+ OutlinedTextField(memberUid,{memberUid=it},label={Text("কর্মীর অ্যাকাউন্ট UID")},singleLine=true)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+ listOf("manager" to "ম্যানেজার","employee" to "কর্মচারী").forEach{(role,label)->
+ Button(enabled=!busy && memberUid.isNotBlank(),onClick={busy=true;scope.launch{try{withContext(Dispatchers.IO){FarmCloud("smart-farm-manager-f5cea",key).grantRole(uid,memberUid.trim(),role,token)};status="অনুমতি দেওয়া হয়েছে"}catch(e:Exception){status="অনুমতি ব্যর্থ: "+e.message}finally{busy=false}}}){Text(label)}
+ }
+ }
+ Button(enabled=!busy,onClick={token="";uid="";password="";status=""}){Text("লগআউট")}
  }
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
  Text(status)

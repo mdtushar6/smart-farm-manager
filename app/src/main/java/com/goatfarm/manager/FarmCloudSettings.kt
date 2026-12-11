@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
  var token by remember { mutableStateOf("") }
  var uid by remember { mutableStateOf("") }
  var farmId by remember { mutableStateOf("") }
+ var confirmRestore by remember { mutableStateOf(false) }
  var memberUid by remember { mutableStateOf("") }
  var status by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
@@ -54,6 +55,19 @@ import kotlinx.coroutines.withContext
  }
  Button(enabled=!busy,onClick={token="";uid="";password="";status=""}){Text("লগআউট")}
  }
+ if(uid.isNotBlank()){
+ OutlinedButton(enabled=!busy,onClick={confirmRestore=true}){Text("ক্লাউড ব্যাকআপ পুনরুদ্ধার")}
+ }
+ if(confirmRestore)AlertDialog(onDismissRequest={confirmRestore=false},title={Text("ব্যাকআপ পুনরুদ্ধার")},text={Text("বর্তমান তথ্যের আলাদা ব্যাকআপ রেখে ডাউনলোড করা তথ্য বসানো হবে।")},dismissButton={TextButton(onClick={confirmRestore=false}){Text("বাতিল")}},confirmButton={TextButton(onClick={
+ confirmRestore=false;busy=true
+ scope.launch{try{withContext(Dispatchers.IO){
+ val prefs=context.getSharedPreferences("farm_records",0)
+ val raw=prefs.getString("cloud_download",null)?:error("আগে ক্লাউড ব্যাকআপ ডাউনলোড করুন")
+ val data=org.json.JSONArray(FarmVault.decrypt(raw))
+ val previous=FarmVault.read(context)
+ check(prefs.edit().putString("previous_backup",FarmVault.encrypt(previous)).putString("records",FarmVault.encrypt(data.toString())).commit())
+ };status="পুনরুদ্ধার সম্পন্ন। খামারের তথ্য দেখতে হোমে যান।"}catch(e:Exception){status="পুনরুদ্ধার ব্যর্থ: "+e.message}finally{busy=false}}
+ }){Text("পুনরুদ্ধার")}})
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
  Text(status)
  }

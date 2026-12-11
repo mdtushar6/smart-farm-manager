@@ -32,8 +32,8 @@ import dagger.hilt.android.AndroidEntryPoint
  val tabs=listOf("home" to R.string.home,"animals" to R.string.animals,"settings" to R.string.settings)
  Scaffold(topBar={TopAppBar(title={Text(stringResource(R.string.app_name))})},bottomBar={NavigationBar{tabs.forEach{(route,label)->NavigationBarItem(selected=entry?.destination?.route==route,onClick={nav.navigate(route){popUpTo("home"){saveState=true};launchSingleTop=true;restoreState=true}},icon={Text(when(route){"home"->"⌂";"animals"->"◉";else->"⚙"})},label={Text(stringResource(label))})}}}){padding->
  NavHost(nav,"home",Modifier.padding(padding)){
- composable("home"){Records(state,true,vm::retry)}
- composable("animals"){Records(state,false,vm::retry)}
+ composable("home"){FarmRecords()}
+ composable("animals"){FarmRecords()}
  composable("settings"){Column(Modifier.padding(20.dp)){listOf("system" to R.string.system,"light" to R.string.light,"dark" to R.string.dark).forEach{(key,label)->Row{RadioButton(theme==key,{vm.setTheme(key)});Text(stringResource(label),Modifier.padding(top=12.dp))}}}}
  }
  }

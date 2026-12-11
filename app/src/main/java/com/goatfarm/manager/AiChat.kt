@@ -38,8 +38,8 @@ private fun requestAi(provider:String,key:String,model:String,prompt:String,imag
  var prompt by remember{mutableStateOf("")}
  var answer by remember{mutableStateOf("")}
  val historyPrefs=remember{context.getSharedPreferences("ai_history",0)}
- val history=remember{mutableStateListOf<String>().apply{runCatching{val a=JSONArray(historyPrefs.getString("items","[]"));for(i in 0 until a.length())add(a.getString(i))}}}
- fun persistHistory(){historyPrefs.edit().putString("items",JSONArray(history.takeLast(50)).toString()).apply()}
+ val history=remember{mutableStateListOf<String>().apply{runCatching{val a=JSONArray(FarmVault.decrypt(historyPrefs.getString("items","[]")?:"[]"));for(i in 0 until a.length())add(a.getString(i))}}}
+ fun persistHistory(){historyPrefs.edit().putString("items",FarmVault.encrypt(JSONArray(history.takeLast(50)).toString())).apply()}
  val voice=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){result->result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let{prompt=it}}
  var imageUri by remember{mutableStateOf<android.net.Uri?>(null)}
  val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){imageUri=it}
@@ -54,7 +54,7 @@ private fun requestAi(provider:String,key:String,model:String,prompt:String,imag
  if(imageUri!=null){Text("ছবি নির্বাচিত");TextButton(onClick={imageUri=null},enabled=!busy){Text("ছবি বাদ দিন")}}
  fun send(q:String,includeImage:Boolean=true){val p=provider;val m=model;val uri=if(includeImage)imageUri else null;busy=true;scope.launch{try{answer=withContext(Dispatchers.IO){val k=keys.read(p)?:error("API key missing");val image=uri?.let{u->val opts=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};context.contentResolver.openInputStream(u)?.use{android.graphics.BitmapFactory.decodeStream(it,null,opts)};require(opts.outWidth>0&&opts.outHeight>0);opts.inJustDecodeBounds=false;opts.inSampleSize=1;while(maxOf(opts.outWidth,opts.outHeight)/opts.inSampleSize>1600)opts.inSampleSize*=2;val bmp=context.contentResolver.openInputStream(u)?.use{android.graphics.BitmapFactory.decodeStream(it,null,opts)}?:error("image");val bytes=java.io.ByteArrayOutputStream();try{bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG,80,bytes)}finally{bmp.recycle()};android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP)};requestAi(p,k,m,q,image)};history.add(q+"\n"+answer);persistHistory()}catch(e:CancellationException){throw e}catch(e:Exception){answer="সংযোগ ব্যর্থ। API key, model ও ইন্টারনেট পরীক্ষা করুন।"}finally{busy=false}}}
  Row{Button(enabled=!busy&&prompt.isNotBlank(),onClick={send(prompt)}){Text("পাঠান")};TextButton(enabled=!busy,onClick={send("Reply with OK only.",false)}){Text("Test Connection")}}
- OutlinedButton(enabled=!busy,onClick={prompt="এই খামারের তথ্য বিশ্লেষণ করে বাংলা রিপোর্ট তৈরি করুন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসকের জন্য রাখুন।\n"+(context.getSharedPreferences("farm_records",0).getString("records","[]")?:"[]").take(20000)}){Text("খামার রিপোর্ট প্রস্তুত (পাঠানোর আগে যাচাই)")}
+ OutlinedButton(enabled=!busy,onClick={prompt="এই খামারের তথ্য বিশ্লেষণ করে বাংলা রিপোর্ট তৈরি করুন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসকের জন্য রাখুন।\n"+(FarmVault.read(context)).take(20000)}){Text("খামার রিপোর্ট প্রস্তুত (পাঠানোর আগে যাচাই)")}
  Text("চ্যাট ইতিহাস (ফোনে সংরক্ষিত)")
  history.takeLast(10).forEach{Text(it)}
  TextButton(onClick={history.clear();persistHistory()}){Text("ইতিহাস মুছুন")}

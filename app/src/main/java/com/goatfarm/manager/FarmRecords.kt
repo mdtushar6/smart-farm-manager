@@ -42,7 +42,9 @@ private val modules = linkedMapOf(
  "ক্রেতা" to listOf("নাম","ফোন","ঠিকানা"),
  "ঋণ" to listOf("পক্ষ","টাকা","পরিশোধের তারিখ","অবস্থা"),
  "যন্ত্রপাতি" to listOf("নাম","ক্রয় তারিখ","সার্ভিস তারিখ","অবস্থা"),
- "খামার" to listOf("নাম","ঠিকানা","মালিক")
+ "খামার" to listOf("নাম","ঠিকানা","মালিক"),
+ "পুষ্টি" to listOf("খাদ্য","প্রোটিন শতাংশ","শক্তি","একক"),
+ "রসিদ" to listOf("বিবরণ","পক্ষ","টাকা","তারিখ")
 )
 @Composable fun FarmRecords(){
  val context=LocalContext.current
@@ -80,7 +82,7 @@ private val modules = linkedMapOf(
  LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
  item{Text("খামার ব্যবস্থাপনা",style=MaterialTheme.typography.headlineSmall);Text("পশু: "+records.count{it.optString("type")=="পশু"}+" | লাভ/ক্ষতি: ৳"+(income-expense))}
  item{var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true}){Text("বিভাগ: "+section)};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){modules.keys.forEach{key->DropdownMenuItem(text={Text(key)},onClick={section=key;expanded=false})}}}}
- item{OutlinedTextField(farm,{farm=it},label={Text("খামারের আইডি (খালি রাখলে সব)")},modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={scan.launch("image/*")}){Text("QR ছবির মাধ্যমে স্ক্যান")};FarmAlerts(scoped)}
+ item{OutlinedTextField(farm,{farm=it},label={Text("খামারের আইডি (খালি রাখলে সব)")},modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={scan.launch("image/*")}){Text("QR ছবির মাধ্যমে স্ক্যান")};FarmAlerts(scoped);FarmInsights(scoped)}
  item{OutlinedTextField(search,{search=it},label={Text("সার্চ")},modifier=Modifier.fillMaxWidth())}
  item{Button(onClick={editing=null;show=true}){Text("নতুন "+section+" যোগ করুন")}}
  items(scoped.filter{it.optString("type")==section && it.toString().contains(search,ignoreCase=true)},key={it.optString("id")}){record->

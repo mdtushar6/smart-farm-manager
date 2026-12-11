@@ -29,4 +29,25 @@ internal class FarmCloud(private val project:String,private val apiKey:String){
  val fields=JSONObject().put("role",JSONObject().put("stringValue",role))
  return request(base().trimEnd('/')+":commit","POST",JSONObject().put("writes",org.json.JSONArray().put(JSONObject().put("update",JSONObject().put("name",name).put("fields",fields)))),token)
  }
+ fun uploadRecords(farm:String,records:org.json.JSONArray,token:String){
+ for(i in 0 until records.length()){
+ val record=records.getJSONObject(i)
+ val id=record.optString("id").ifBlank{record.optString("uuid")}
+ require(id.isNotBlank()){"Record ID missing"}
+ val name="projects/"+project+"/databases/(default)/documents/farms/"+segment(farm)+"/records/"+segment(id)
+ val fields=JSONObject().put("record",JSONObject().put("stringValue",record.toString()))
+ request(base().trimEnd('/')+":commit","POST",JSONObject().put("writes",org.json.JSONArray().put(JSONObject().put("update",JSONObject().put("name",name).put("fields",fields)))),token)
+ }
+ }
+ fun downloadRecords(farm:String,token:String):org.json.JSONArray{
+ val out=org.json.JSONArray()
+ var page=""
+ do{
+ val result=records(farm,token,page)
+ val docs=result.optJSONArray("documents")?:org.json.JSONArray()
+ for(i in 0 until docs.length())out.put(JSONObject(docs.getJSONObject(i).getJSONObject("fields").getJSONObject("record").getString("stringValue")))
+ page=result.optString("nextPageToken")
+ }while(page.isNotBlank())
+ return out
+ }
 }

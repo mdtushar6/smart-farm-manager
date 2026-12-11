@@ -20,7 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.*
 import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);enableEdgeToEdge();setContent{FarmLock{FarmScreen()}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);enableEdgeToEdge();FarmReminderWorker.schedule(this);if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED && !getPreferences(0).getBoolean("asked_notifications",false)){getPreferences(0).edit().putBoolean("asked_notifications",true).apply();requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),101)};setContent{FarmLock{FarmScreen()}}}
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun FarmScreen(vm:FarmViewModel=viewModel()){

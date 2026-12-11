@@ -1,5 +1,12 @@
 package com.goatfarm.manager
 import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,10 +51,24 @@ private val modules = linkedMapOf(
  var section by remember{mutableStateOf("পশু")}
  var editing by remember{mutableStateOf<JSONObject?>(null)}
  var deleting by remember{mutableStateOf<JSONObject?>(null)}
+ var qr by remember{mutableStateOf<String?>(null)}
+ var pending by remember{mutableStateOf<List<JSONObject>?>(null)}
+ var notice by remember{mutableStateOf("")}
  var show by remember{mutableStateOf(false)}
  val records=remember(data){val a=JSONArray(data); (0 until a.length()).map{a.getJSONObject(it)}}
  fun save(rows:List<JSONObject>){val a=JSONArray();rows.forEach{a.put(it)};data=a.toString();prefs.edit().putString("records",data).apply()}
  fun share(value:String){context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,value)},"শেয়ার করুন"))}
+ val restore=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+ if(uri!=null)try{
+ val raw=context.contentResolver.openInputStream(uri)?.bufferedReader()?.use{reader->val buffer=CharArray(2000001);var n=0;while(n<buffer.size){val count=reader.read(buffer,n,buffer.size-n);if(count<0)break;n+=count};require(n<buffer.size);String(buffer,0,n)}?:error("read")
+ val arr=JSONArray(raw);val rows=(0 until arr.length()).map{arr.getJSONObject(it)}
+ require(rows.all{it.optString("type") in modules && it.optString("id").isNotBlank()} && rows.map{it.optString("id")}.distinct().size==rows.size)
+ pending=rows
+ }catch(e:Exception){notice="ব্যাকআপ গ্রহণ করা যায়নি"}
+ }
+ val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+ if(uri!=null)try{context.contentResolver.openOutputStream(uri)?.use{it.write(data.toByteArray(Charsets.UTF_8))}?:error("write");notice="ব্যাকআপ সংরক্ষিত"}catch(e:Exception){notice="ব্যাকআপ ব্যর্থ"}
+ }
  val income=records.filter{it.optString("type")=="আয়"}.sumOf{it.optString("টাকা").toDoubleOrNull()?:0.0}
  val expense=records.filter{it.optString("type")=="ব্যয়"}.sumOf{it.optString("টাকা").toDoubleOrNull()?:0.0}
  LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -58,11 +79,17 @@ private val modules = linkedMapOf(
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
  Text("আইডি: "+record.optString("id"))
  modules[section].orEmpty().forEach{field->Text(field+": "+record.optString(field))}
+ if(section=="পশু")TextButton(onClick={qr=record.optString("id")}){Text("QR কোড")}
  Row{TextButton(onClick={editing=record;show=true}){Text("সম্পাদনা")};TextButton(onClick={deleting=record}){Text("মুছুন")}}
  }}
  }
- item{OutlinedButton(onClick={share(data)}){Text("JSON ব্যাকআপ শেয়ার")};OutlinedButton(onClick={share("খামার রিপোর্ট\nআয়: ৳"+income+"\nব্যয়: ৳"+expense+"\nলাভ/ক্ষতি: ৳"+(income-expense))}){Text("রিপোর্ট শেয়ার")};OutlinedButton(onClick={share("খামার ব্যবস্থাপনা বিষয়ে সাধারণ পরামর্শ দিন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসক নেবেন।")}){Text("Gemini / Grok-এ প্রশ্ন শেয়ার")}}
+ item{Text(notice);OutlinedButton(onClick={export.launch("farm-backup.json")}){Text("ব্যাকআপ ফাইল")};OutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain"))}){Text("রিস্টোর")};OutlinedButton(onClick={share(data)}){Text("JSON ব্যাকআপ শেয়ার")};OutlinedButton(onClick={share("খামার রিপোর্ট\nআয়: ৳"+income+"\nব্যয়: ৳"+expense+"\nলাভ/ক্ষতি: ৳"+(income-expense))}){Text("রিপোর্ট শেয়ার")};OutlinedButton(onClick={share("খামার ব্যবস্থাপনা বিষয়ে সাধারণ পরামর্শ দিন। চিকিৎসার সিদ্ধান্ত পশুচিকিৎসক নেবেন।")}){Text("Gemini / Grok-এ প্রশ্ন শেয়ার")}}
  }
+ qr?.let{id->
+ val bitmap=remember(id){val matrix=QRCodeWriter().encode(id,BarcodeFormat.QR_CODE,320,320);Bitmap.createBitmap(320,320,Bitmap.Config.ARGB_8888).apply{for(y in 0 until 320)for(x in 0 until 320)setPixel(x,y,if(matrix[x,y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)}}
+ AlertDialog(onDismissRequest={qr=null},title={Text("পশুর QR")},text={Image(bitmap.asImageBitmap(),contentDescription=id,modifier=Modifier.fillMaxWidth())},confirmButton={TextButton(onClick={qr=null}){Text("বন্ধ")}})
+ }
+ pending?.let{rows->AlertDialog(onDismissRequest={pending=null},title={Text("বর্তমান সব রেকর্ড প্রতিস্থাপন করবেন?")},confirmButton={Button(onClick={save(rows);pending=null;notice="রিস্টোর সম্পন্ন"}){Text("রিস্টোর")}},dismissButton={TextButton(onClick={pending=null}){Text("বাতিল")}})}
  if(show){
  val fields=modules[section].orEmpty()
  val values=remember(section,editing){mutableStateMapOf<String,String>().apply{fields.forEach{put(it,editing?.optString(it)?:"")}}}

@@ -20,7 +20,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 private val modules = linkedMapOf(
- "পশু" to listOf("নাম","প্রজাতি","জন্ম তারিখ","ওজন","পরিচিতি","মায়ের আইডি","বাবার আইডি","খামারের আইডি"),
+ "পশু" to listOf("নাম","প্রজাতি","জন্ম তারিখ","ওজন","পরিচিতি","জাত","লিঙ্গ","রং","ক্রয় তারিখ","ক্রয়মূল্য","বর্তমান মূল্য","অবস্থান","অবস্থা","মায়ের আইডি","বাবার আইডি","খামারের আইডি"),
  "চিকিৎসা" to listOf("পশুর আইডি","রোগ","লক্ষণ","ওষুধ","ডোজ (চিকিৎসকের নির্দেশ)","শুরুর তারিখ","সুস্থ হওয়ার তারিখ","সুস্থ হতে দিন","চিকিৎসক","খরচ"),
  "খাদ্য" to listOf("পশুর আইডি","খাদ্য","পরিমাণ","একক","তারিখ","খরচ"),
  "প্রজনন" to listOf("পশুর আইডি","প্রজননের তারিখ","সম্ভাব্য প্রসব","ফলাফল"),
@@ -44,7 +44,19 @@ private val modules = linkedMapOf(
  "যন্ত্রপাতি" to listOf("নাম","ক্রয় তারিখ","সার্ভিস তারিখ","অবস্থা"),
  "খামার" to listOf("নাম","ঠিকানা","মালিক"),
  "পুষ্টি" to listOf("খাদ্য","প্রোটিন শতাংশ","শক্তি","একক"),
- "রসিদ" to listOf("বিবরণ","পক্ষ","টাকা","তারিখ")
+ "রসিদ" to listOf("বিবরণ","পক্ষ","টাকা","তারিখ"),
+ "পোলট্রি ব্যাচ" to listOf("ব্যাচ","প্রজাতি","জাত","শুরুর তারিখ","প্রাথমিক সংখ্যা","বর্তমান সংখ্যা","খাদ্য কেজি","ওজন বৃদ্ধি কেজি","মৃত সংখ্যা"),
+ "ডিম" to listOf("ব্যাচ আইডি","তারিখ","ডিম সংখ্যা","ভাঙা ডিম","বিক্রয় মূল্য","খরচ"),
+ "ইনকিউবেটর" to listOf("ব্যাচ আইডি","ডিম সংখ্যা","শুরুর তারিখ","সম্ভাব্য হ্যাচিং","ফোটা সংখ্যা"),
+ "ঘাস চাষ" to listOf("প্লট","ঘাসের জাত","জমি শতক","রোপণের তারিখ","পরবর্তী কাটার তারিখ","উৎপাদন কেজি","খরচ"),
+ "সেচ ও সার" to listOf("প্লট","তারিখ","উপকরণ","পরিমাণ","খরচ"),
+ "সাইলেজ" to listOf("ব্যাচ","তারিখ","পরিমাণ কেজি","মেয়াদ","খরচ"),
+ "খাদ্য অপচয়" to listOf("খাদ্য","তারিখ","পরিমাণ কেজি","কারণ","খরচ"),
+ "বাজারদর" to listOf("প্রজাতি","বাজার","তারিখ","টাকা","একক"),
+ "জীবাণু নিরাপত্তা" to listOf("কাজ","তারিখ","দায়িত্ব","অবস্থা"),
+ "হিট সাইকেল" to listOf("পশুর আইডি","তারিখ","পরবর্তী তারিখ","লক্ষণ"),
+ "স্থানান্তর" to listOf("পশুর আইডি","তারিখ","পুরোনো অবস্থান","নতুন অবস্থান"),
+ "প্রজাতি" to listOf("নাম","বিবরণ")
 )
 @Composable fun FarmRecords(){
  val context=LocalContext.current
@@ -87,7 +99,7 @@ private val modules = linkedMapOf(
  val income=scoped.filter{it.optString("type")=="আয়"}.sumOf{it.optString("টাকা").toDoubleOrNull()?:0.0}
  val expense=scoped.filter{it.optString("type")=="ব্যয়"}.sumOf{it.optString("টাকা").toDoubleOrNull()?:0.0}
  LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
- item{Text("খামার ব্যবস্থাপনা",style=MaterialTheme.typography.headlineSmall);Text("পশু: "+records.count{it.optString("type")=="পশু"}+" | লাভ/ক্ষতি: ৳"+(income-expense))}
+ item{Text("Tushar Agro Farm",style=MaterialTheme.typography.headlineSmall);Text("পশু: "+records.count{it.optString("type")=="পশু"}+" | লাভ/ক্ষতি: ৳"+(income-expense))}
  item{var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true}){Text("বিভাগ: "+section)};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){modules.keys.forEach{key->DropdownMenuItem(text={Text(key)},onClick={section=key;expanded=false})}}}}
  item{OutlinedTextField(farm,{farm=it},label={Text("খামারের আইডি (খালি রাখলে সব)")},modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={scan.launch("image/*")}){Text("QR ছবির মাধ্যমে স্ক্যান")};OutlinedButton(onClick={runCatching{camera.launch(null)}.onFailure{notice="ক্যামেরা পাওয়া যায়নি"}}){Text("ক্যামেরায় QR স্ক্যান")};FarmAlerts(scoped);FarmInsights(scoped)}
  item{OutlinedTextField(search,{search=it},label={Text("সার্চ")},modifier=Modifier.fillMaxWidth())}
@@ -97,7 +109,7 @@ private val modules = linkedMapOf(
  Text("আইডি: "+record.optString("id"))
  modules[section].orEmpty().forEach{field->Text(field+": "+record.optString(field))}
  if(section=="পশু"){TextButton(onClick={qr=record.optString("id")}){Text("QR কোড")};TextButton(onClick={photoTarget=record.optString("id");runCatching{photo.launch(null)}.onFailure{notice="ক্যামেরা পাওয়া যায়নি"}}){Text("ছবি তুলুন")};val name=record.optString("photo");val bitmap=remember(name){if(name.matches(Regex("animal-[a-f0-9-]+[.]jpg")))android.graphics.BitmapFactory.decodeFile(java.io.File(context.filesDir,name).path) else null};if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription="পশুর ছবি",modifier=Modifier.height(120.dp))}
- if(section in listOf("ক্রয়-বিক্রয়","রসিদ","আয়","ব্যয়")){OutlinedButton(onClick={share(listOf("Smart Farm Manager","বিল / রসিদ","রসিদ নম্বর: "+record.optString("id"),"তারিখ: "+record.optString("তারিখ"),"পক্ষ: "+record.optString("পক্ষ"),"বিবরণ: "+record.optString("বিবরণ",record.optString("ধরন",section)),"পশুর আইডি: "+record.optString("পশুর আইডি"),"মোট: ৳"+record.optString("টাকা")).joinToString("\n"))}){Text("বিল / রসিদ তৈরি ও শেয়ার")}}
+ if(section in listOf("ক্রয়-বিক্রয়","রসিদ","আয়","ব্যয়")){OutlinedButton(onClick={share(listOf("Tushar Agro Farm","বিল / রসিদ","রসিদ নম্বর: "+record.optString("id"),"তারিখ: "+record.optString("তারিখ"),"পক্ষ: "+record.optString("পক্ষ"),"বিবরণ: "+record.optString("বিবরণ",record.optString("ধরন",section)),"পশুর আইডি: "+record.optString("পশুর আইডি"),"মোট: ৳"+record.optString("টাকা")).joinToString("\n"))}){Text("বিল / রসিদ তৈরি ও শেয়ার")}}
  Row{TextButton(onClick={editing=record;show=true}){Text("সম্পাদনা")};TextButton(onClick={deleting=record}){Text("মুছুন")}}
  }}
  }
